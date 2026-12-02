@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
     const v = await rpc('kp_pay_info', { p_code: String(code || '') });
     if (!v) return json({ error: 'not_found' }, 404);
     if (v.source !== 'online' || v.status !== 'unpaid') return json({ error: 'not_payable' }, 409);
-    const site = (Deno.env.get('SITE_URL') || 'https://blakstes-kuponai.vercel.app').replace(/\/$/, '');
+    const site = (Deno.env.get('SITE_URL') || 'https://grinlashes.lt').replace(/\/$/, '');
     const p = new URLSearchParams({
       projectid: project,
       orderid: v.code,
