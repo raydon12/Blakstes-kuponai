@@ -25,13 +25,12 @@ update kuponai.staff set pw_hash = extensions.crypt('НОВЫЙ', extensions.gen
 
 ## Оплата
 
-Оплата картой через Stripe (Checkout). Включается полем `"pay":"stripe"` в `#supa-config` (`public/index.html`).
-Заказ создаёт купон «Laukia apmokėjimo», функция `checkout` открывает страницу Stripe, после оплаты `stripe-webhook` отмечает купон оплаченным (`kp_mark_paid`), и письма уходят сами. Брошенная оплата: купон аннулируется через 7 дней, письмо салону не уходит.
+Оплата через Paysera Checkout (интернет-банк или карта). Включается полем `"pay":"paysera"` в `#supa-config` (`public/index.html`).
+Заказ создаёт купон «Laukia apmokėjimo», функция `checkout` подписывает ссылку на оплату Paysera, после оплаты Paysera вызывает `paysera-callback`, он проверяет подпись (`ss1`), проект и сумму, отмечает купон оплаченным (`kp_mark_paid`), и письма уходят сами. Брошенная оплата: купон аннулируется через 7 дней, письмо салону не уходит.
 Мастер по-прежнему может отметить купон оплаченным вручную («Pažymėti apmokėtu»). Купоны с кассы («+ Naujas kuponas») сразу оплачены.
 
-Настройка: функции `checkout` и `stripe-webhook` (обе с выключенной проверкой JWT), SQL `supabase/payments.sql`.
-Секреты: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SITE_URL` (адрес сайта, на него Stripe возвращает покупателя).
-Вебхук в Stripe: `https://<проект>.supabase.co/functions/v1/stripe-webhook`, события `checkout.session.completed` и `checkout.session.async_payment_succeeded`.
+Настройка: функции `checkout` и `paysera-callback` (обе с выключенной проверкой JWT), SQL `supabase/payments.sql`.
+Секреты: `PAYSERA_PROJECT_ID`, `PAYSERA_PASSWORD` (пароль проекта Paysera), `SITE_URL` (адрес сайта, на него Paysera возвращает покупателя). Для тестовых платежей — `PAYSERA_TEST=1` (и «Leisti testinius mokėjimus» в настройках проекта), потом удалить.
 
 ## Письма
 
