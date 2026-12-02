@@ -40,7 +40,8 @@ declare j jsonb := '[]'::jsonb; st text := kuponai.status(d); paid boolean := d-
   owner text;
 begin
   if not live then return j; end if;
-  if d->>'source' = 'online' and kuponai.mail_due(d, 'staff') then j := j || jsonb_build_object('kind', 'staff', 'to', null); end if;
+  -- Card orders (Stripe): tell the salon only once paid, so abandoned checkouts don't send mail.
+  if d->>'source' = 'online' and (paid or coalesce(d->'payment'->>'provider', '') <> 'stripe') and kuponai.mail_due(d, 'staff') then j := j || jsonb_build_object('kind', 'staff', 'to', null); end if;
   if paid and kuponai.email_ok(d->>'buyerEmail') and kuponai.mail_due(d, 'buyer') then
     j := j || jsonb_build_object('kind', 'buyer', 'to', d->>'buyerEmail'); end if;
   if paid and rec and not coalesce((d->'delivery'->>'sent')::boolean, false) and kuponai.mail_due(d, 'recipient')
@@ -159,7 +160,7 @@ begin
     'design', case when p->>'design' in ('noir','blush','bone','mocha') then p->>'design' else 'noir' end,
     'buyerEmail', left(coalesce(p->>'buyerEmail',''), 120),
     'lang', case when p->>'lang' in ('ru', 'en') then p->>'lang' else 'lt' end,
-    'payment', jsonb_build_object('provider', case when m is null then 'online' else 'salon' end, 'status', case when m is null then 'pending' else 'paid' end),
+    'payment', jsonb_build_object('provider', case when m is not null then 'salon' when p->>'pay' = 'stripe' then 'stripe' else 'online' end, 'status', case when m is null then 'pending' else 'paid' end),
     'source', case when m is null then 'online' else 'salon' end,
     'payMethod', case when m is null then 'online' when p->>'payMethod' in ('cash','card','gift') then p->>'payMethod' else 'cash' end,
     'soldBy', m, 'delivery', dl,

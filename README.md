@@ -25,9 +25,13 @@ update kuponai.staff set pw_hash = extensions.crypt('НОВЫЙ', extensions.gen
 
 ## Оплата
 
-Настоящей онлайн-оплаты пока нет. Онлайн-заказ создаёт купон со статусом «Laukia apmokėjimo» (ждёт оплаты): по нему нельзя списывать.
-Когда клиент заплатил (перевод, наличные), мастер открывает купон и нажимает «Pažymėti apmokėtu». Купоны, проданные на кассе через «+ Naujas kuponas», сразу оплачены.
-Когда купон оплачен, письма уходят сами (см. ниже).
+Оплата картой через Stripe (Checkout). Включается полем `"pay":"stripe"` в `#supa-config` (`public/index.html`).
+Заказ создаёт купон «Laukia apmokėjimo», функция `checkout` открывает страницу Stripe, после оплаты `stripe-webhook` отмечает купон оплаченным (`kp_mark_paid`), и письма уходят сами. Брошенная оплата: купон аннулируется через 7 дней, письмо салону не уходит.
+Мастер по-прежнему может отметить купон оплаченным вручную («Pažymėti apmokėtu»). Купоны с кассы («+ Naujas kuponas») сразу оплачены.
+
+Настройка: функции `checkout` и `stripe-webhook` (обе с выключенной проверкой JWT), SQL `supabase/payments.sql`.
+Секреты: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SITE_URL` (адрес сайта, на него Stripe возвращает покупателя).
+Вебхук в Stripe: `https://<проект>.supabase.co/functions/v1/stripe-webhook`, события `checkout.session.completed` и `checkout.session.async_payment_succeeded`.
 
 ## Письма
 
