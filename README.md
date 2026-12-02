@@ -25,12 +25,13 @@ update kuponai.staff set pw_hash = extensions.crypt('НОВЫЙ', extensions.gen
 
 ## Оплата
 
-Оплата через Paysera Checkout (интернет-банк или карта). Включается полем `"pay":"paysera"` в `#supa-config` (`public/index.html`).
-Заказ создаёт купон «Laukia apmokėjimo», функция `checkout` подписывает ссылку на оплату Paysera, после оплаты Paysera вызывает `paysera-callback`, он проверяет подпись (`ss1`), проект и сумму, отмечает купон оплаченным (`kp_mark_paid`), и письма уходят сами. Брошенная оплата: купон аннулируется через 7 дней, письмо салону не уходит.
-Мастер по-прежнему может отметить купон оплаченным вручную («Pažymėti apmokėtu»). Купоны с кассы («+ Naujas kuponas») сразу оплачены.
+Оплата через Paysera Checkout (новый API с OAuth2: интернет-банк или карта). Включается полем `"pay":"paysera"` в `#supa-config` (`public/index.html`).
+Заказ создаёт купон «Laukia apmokėjimo». Функция `checkout` получает токен Paysera, создаёт заказ (`reference` = код купона) и ссылку на оплату и возвращает её сайту.
+После оплаты Paysera шлёт вебхук в `paysera-callback`: он проверяет подпись `X-Paysera-Signature` (HMAC-SHA256 тела, ключ — client secret), перечитывает заказ из API Paysera и, если он оплачен, отмечает купон (`kp_mark_paid`). Письма уходят сами.
+Брошенная оплата: купон аннулируется через 7 дней, письмо салону не уходит. Мастер по-прежнему может отметить купон оплаченным вручную.
 
 Настройка: функции `checkout` и `paysera-callback` (обе с выключенной проверкой JWT), SQL `supabase/payments.sql`.
-Секреты: `PAYSERA_PROJECT_ID`, `PAYSERA_PASSWORD` (пароль проекта Paysera), `SITE_URL` (адрес сайта, на него Paysera возвращает покупателя). Для тестовых платежей — `PAYSERA_TEST=1` (и «Leisti testinius mokėjimus» в настройках проекта), потом удалить.
+Секреты: `PAYSERA_CLIENT_ID`, `PAYSERA_CLIENT_SECRET` (проект Paysera → Integracijos → API prisijungimo duomenys), `SITE_URL`.
 
 ## Письма
 

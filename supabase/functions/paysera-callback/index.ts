@@ -1,36 +1,52 @@
-// Paysera callback: marks the voucher paid when Paysera reports a successful payment (status 1).
-// Paysera calls this URL with data + ss1 (GET by default, POST if switched in the project settings) and expects the body "OK".
-// Secrets: PAYSERA_PROJECT_ID, PAYSERA_PASSWORD; optional PAYSERA_TEST=1 to accept test payments. Deploy with JWT verification OFF.
-import { createHash } from 'node:crypto';
+// Paysera Checkout (Modern API) webhook. Verifies X-Paysera-Signature (hex HMAC-SHA256 of the raw body, keyed with the client secret),
+// then reads the order back from the Paysera API and marks the voucher paid when the order is fully paid.
+// Answers 2xx once handled (other codes make Paysera retry; 401 stops retries).
+// Secrets: PAYSERA_CLIENT_ID, PAYSERA_CLIENT_SECRET. Deploy with JWT verification OFF.
+import { Buffer } from 'node:buffer';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
-const ok = () => new Response('OK', { headers: { 'content-type': 'text/plain' } });
-const fromB64url = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
+const API = 'https://api.paysera.com';
+const ok = () => new Response('OK');
+
+async function token() {
+  const r = await fetch(`${API}/auth/realms/Paysera/protocol/openid-connect/token`, {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: Deno.env.get('PAYSERA_CLIENT_ID')!, client_secret: Deno.env.get('PAYSERA_CLIENT_SECRET')! }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(`paysera token ${r.status}`);
+  return j.access_token as string;
+}
 
 Deno.serve(async (req) => {
-  const url = new URL(req.url);
-  let q = url.searchParams;
-  if (req.method === 'POST') {
-    const body = await req.text();
-    const form = new URLSearchParams(body);
-    if (form.get('data')) q = form;
+  if (req.method !== 'POST') return new Response('method', { status: 405 });
+  const body = await req.text();
+  const secret = Deno.env.get('PAYSERA_CLIENT_SECRET') || '';
+  const got = Buffer.from(req.headers.get('x-paysera-signature') || '');
+  const want = Buffer.from(createHmac('sha256', secret).update(body).digest('hex'));
+  if (!secret || got.length !== want.length || !timingSafeEqual(got, want)) return new Response('invalid signature', { status: 401 });
+
+  let ev: { event?: { type?: string; name?: string }; order?: { paysera_order_id?: string } };
+  try { ev = JSON.parse(body); } catch { return ok(); }
+  const id = ev.order?.paysera_order_id;
+  if (!id) return ok();
+  try {
+    // Trust the order as Paysera reports it now, not the webhook body.
+    const r = await fetch(`${API}/merchant-order/integration/v1/orders/${encodeURIComponent(id)}`, { headers: { authorization: `Bearer ${await token()}` } });
+    if (!r.ok) throw new Error(`get order ${r.status} ${await r.text()}`);
+    const o = await r.json();
+    const amount = Number(o.amount), paid = Number(o.amount_paid) - Number(o.tip_amount || 0);
+    if (!(o.status === 'paid' || (amount > 0 && paid >= amount))) return ok();
+    if (o.currency !== 'EUR' || !o.reference) { console.error('unexpected order', id, o.currency, o.reference); return ok(); }
+    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const m = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/kp_mark_paid`, {
+      method: 'POST', headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ p_code: o.reference, p_session: id, p_cents: amount, p_provider: 'paysera' }),
+    });
+    if (!m.ok) throw new Error(`mark_paid ${o.reference}: ${await m.text()}`);
+    return ok();
+  } catch (e) {
+    console.error('paysera-callback', id, String(e));
+    return new Response('retry', { status: 500 });
   }
-  const data = q.get('data') || '', ss1 = q.get('ss1') || '';
-  const password = Deno.env.get('PAYSERA_PASSWORD') || '';
-  if (!data || !password || createHash('md5').update(data + password).digest('hex') !== ss1) {
-    return new Response('bad signature', { status: 400 });
-  }
-  const p = new URLSearchParams(fromB64url(data));
-  if (p.get('projectid') !== Deno.env.get('PAYSERA_PROJECT_ID')) return new Response('wrong project', { status: 400 });
-  if (p.get('test') === '1' && Deno.env.get('PAYSERA_TEST') !== '1') { console.warn('test payment ignored', p.get('orderid')); return ok(); }
-  // 1 = paid. 0 / 2 / 3 (not paid, accepted but not executed, extra payer info) only need an acknowledgement.
-  if (p.get('status') !== '1') return ok();
-  if ((p.get('currency') || 'EUR') !== 'EUR') { console.error('currency', p.get('currency')); return new Response('currency', { status: 400 }); }
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/kp_mark_paid`, {
-    method: 'POST',
-    headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ p_code: p.get('orderid'), p_session: p.get('requestid') || '', p_cents: Number(p.get('amount')), p_provider: 'paysera' }),
-  });
-  if (!r.ok) { console.error('mark_paid', p.get('orderid'), await r.text()); return new Response('db error', { status: 500 }); }
-  return ok();
 });
