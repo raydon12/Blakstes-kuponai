@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dovanų kuponai · Grin Lashes · Meistrė Viktorija</title>
 <meta name="description" content="Dovanų kuponai Grin Lashes: blakstienų priauginimas ir laminavimas pas meistrę Viktoriją. Kuponas nuo 40 € su QR kodu, galioja 12 mėn.">
+<meta name="paysera-verify" content="paysera-verify-7013207839177dfc138ee4bd61393a27" />
 <link rel="canonical" href="https://grinlashes.lt/">
 <meta name="theme-color" content="#111010">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -256,7 +257,7 @@ section{scroll-margin-top:72px}
 @media (max-width:820px){.reviews{grid-template-columns:1fr}.works{grid-auto-columns:72%}}
 /* footer */
 footer{background:var(--ink);border-top:1px solid var(--line-dark);padding:72px 0 28px}
-.foot{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1fr;gap:32px}
+.foot{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr 1.4fr 1fr;gap:28px}
 .foot h3{margin:0 0 14px;font-family:var(--mono);font-size:10.5px;letter-spacing:.2em;color:var(--mist);font-weight:400}
 .foot a,.foot span{display:block;text-decoration:none;color:var(--on-dark);margin-bottom:8px;font-size:14px}
 .foot a:hover{color:var(--blush)}
@@ -690,9 +691,10 @@ dialog::backdrop{background:rgba(10,9,9,.7);backdrop-filter:blur(4px)}
       <div><h3 data-i18n="fExplore">NARŠYTI</h3><a href="#choose" data-i18n="navPrices">Kainos</a><a href="#check" data-i18n="navCheck">Likutis</a><a href="#faq">FAQ</a></div>
       <div><h3 data-i18n="fBook">REGISTRACIJA</h3><a id="footBook" target="_blank" rel="noopener">Treatwell ↗</a></div>
       <div><h3 data-i18n="fLegal">TAISYKLĖS</h3><a href="/taisykles.html" data-i18n="lRules">Pirkimo taisyklės</a><a href="/privatumas.html" data-i18n="lPrivacy">Privatumo politika</a></div>
+      <div><h3 data-i18n="fSeller">PARDAVĖJAS</h3><span>Viktorija Grinevič</span><span data-i18n="fSellerId">Individualios veiklos pažymos Nr. 1665470</span><a href="tel:+37068689973">+370 686 89973</a><a href="mailto:grinlashes@gmail.com">grinlashes@gmail.com</a><span>Algirdo g. 9, Vilnius</span></div>
       <div><h3 data-i18n="fGift">KUPONAS</h3><span data-i18n="perk1">Galioja 12 mėn.</span><span data-i18n="perk2">Unikalus kodas ir QR</span><span data-i18n="perk3">Galima atsispausdinti</span></div>
     </div>
-    <div class="fine mono"><span>© <span id="yr"></span></span><span data-i18n="mockFoot">Testinis režimas: mokėjimai neveikia</span><a href="#admin" data-i18n="adminArrow" style="color:var(--mist)">Administravimas →</a></div>
+    <div class="fine mono"><span>© <span id="yr"></span></span><span class="mock-only" data-i18n="mockFoot">Testinis režimas: mokėjimai neveikia</span><a href="#admin" data-i18n="adminArrow" style="color:var(--mist)">Administravimas →</a></div>
   </div>
 </footer>
 <div class="mbar" id="mbar"><div class="mt"><div id="mbTitle"></div><b id="mbTotal"></b></div><button class="btn pink" id="mbBtn"></button></div>
@@ -818,7 +820,7 @@ const I18N = {
     k3:"02 — Kaip tai veikia", howBig:"Trys", howIt:"žingsniai",
     s1t:"Išsirinkite sumą", s1d:"Paspauskite „Išsirinkti kuponą“ ir pasirinkite sumą nuo 40\u00a0€.", s2t:"Pasirašykite", s2d:"Įrašykite gavėjo vardą, palinkėjimą ir išsirinkite kupono dizainą.", s3t:"Dovanokite", s3d:"Gausite kuponą su unikaliu kodu ir QR. Jį galima atsisiųsti, atsispausdinti arba išsiųsti gavėjui. Atvykus pas meistrę užtenka parodyti QR kodą.",
     fExplore:"NARŠYTI", fBook:"REGISTRACIJA", fGift:"KUPONAS", perk1:"Galioja 12 mėn.", perk2:"Unikalus kodas ir QR", perk3:"Galima atsispausdinti",
-    mockFoot:"Testinis režimas: mokėjimai neveikia",
+    mockFoot:"Testinis režimas: mokėjimai neveikia", fSeller:"PARDAVĖJAS", fSellerId:"Individualios veiklos pažymos Nr. 1665470",
     payTitle:"Apmokėjimas", mockNote:"Testinis režimas — pinigai nenuskaitomi", pEmail:"El. paštas", pCard:"Kortelės numeris", cancel:"Atšaukti", pay:"Mokėti",
     doneTitle:"Ačiū!", doneText:"Kupono kodas: {code}. Testinis režimas: laiškas į {email} nesiunčiamas.",
     print:"Spausdinti", close:"Uždaryti", errEmail:"Įveskite el. paštą", errCard:"Patikrinkite kortelės duomenis", heroMsg:"Laikas tik tau", saveErr:"Nepavyko išsaugoti kupono",
@@ -887,7 +889,7 @@ const I18N = {
     k3:"02 — Как это работает", howBig:"Три", howIt:"шага",
     s1t:"Выберите сумму", s1d:"Нажмите «Выбрать сертификат» и укажите сумму от 40\u00a0€.", s2t:"Подпишите", s2d:"Впишите имя получателя, пожелание и выберите дизайн сертификата.", s3t:"Дарите", s3d:"Вы получите сертификат с уникальным кодом и QR. Его можно скачать, распечатать или отправить получателю. У мастера достаточно показать QR-код.",
     fExplore:"РАЗДЕЛЫ", fBook:"ЗАПИСЬ", fGift:"СЕРТИФИКАТ", perk1:"Действует 12 мес.", perk2:"Уникальный код и QR", perk3:"Можно распечатать",
-    mockFoot:"Тестовый режим: оплата не подключена",
+    mockFoot:"Тестовый режим: оплата не подключена", fSeller:"ПРОДАВЕЦ", fSellerId:"Свидетельство об индивидуальной деятельности № 1665470",
     payTitle:"Оплата", mockNote:"Тестовый режим — деньги не списываются", pEmail:"Email", pCard:"Номер карты", cancel:"Отмена", pay:"Оплатить",
     doneTitle:"Спасибо!", doneText:"Код сертификата: {code}. Тестовый режим: письмо на {email} не отправляется.",
     print:"Распечатать", close:"Закрыть", errEmail:"Введите email", errCard:"Проверьте данные карты", heroMsg:"Время только для тебя", saveErr:"Не удалось сохранить сертификат",
@@ -955,7 +957,7 @@ const I18N = {
     k3:"02 — How it works", howBig:"Three", howIt:"steps",
     s1t:"Choose an amount", s1d:"Tap “Choose a voucher” and pick an amount from 40 €.", s2t:"Sign it", s2d:"Add the recipient’s name, a message and choose the voucher design.", s3t:"Give it", s3d:"You’ll get a voucher with a unique code and QR. Download it, print it or send it to the recipient. At the salon, just show the QR code.",
     fExplore:"EXPLORE", fBook:"BOOKING", fGift:"VOUCHER", perk1:"Valid 12 months", perk2:"Unique code and QR", perk3:"Printable",
-    mockFoot:"Test mode: payments are off",
+    mockFoot:"Test mode: payments are off", fSeller:"SELLER", fSellerId:"Individual activity certificate No. 1665470",
     payTitle:"Payment", mockNote:"Test mode — no money is charged", pEmail:"Email", pCard:"Card number", cancel:"Cancel", pay:"Pay",
     doneTitle:"Thank you!", doneText:"Voucher code: {code}. Test mode: no email is sent to {email}.",
     print:"Print", close:"Close", errEmail:"Enter your email", errCard:"Check your card details", heroMsg:"Time just for you", saveErr:"Could not save the voucher",
