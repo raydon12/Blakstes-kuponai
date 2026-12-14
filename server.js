@@ -118,7 +118,7 @@ async function createOrder(req, res, master) {
   }
   if (!master && !isEmail(b.buyerEmail)) return json(res, 400, { error: 'Email required' });
   if (master && b.buyerEmail && !isEmail(b.buyerEmail)) return json(res, 400, { error: 'bad_email' });
-  const months = master ? Math.min(36, Math.max(1, Number(b.validMonths) || 12)) : 12;
+  const months = master ? Math.min(36, Math.max(1, Number(b.validMonths) || 6)) : 6;
   const until = new Date(); until.setMonth(until.getMonth() + months);
   const order = await serial(() => {
     const orders = readOrders();
