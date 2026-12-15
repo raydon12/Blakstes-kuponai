@@ -120,7 +120,7 @@ begin
   if m is null and not (amt between 40 and 1000) then raise exception 'bad_amount'; end if;
   if m is not null and not (amt between 1 and 5000) then raise exception 'bad_amount'; end if;
   if m is null and coalesce(p->>'buyerEmail','') !~ '^[^@\s]+@[^@\s]+$' then raise exception 'bad_email'; end if;
-  months := case when m is null then 12 else least(36, greatest(1, coalesce((p->>'validMonths')::int, 12))) end;
+  months := case when m is null then 6 else least(36, greatest(1, coalesce((p->>'validMonths')::int, 6))) end;
   if m is null and p->'delivery'->>'mode' = 'recipient' then
     dl := jsonb_build_object('mode','recipient',
       'email', case when p->'delivery'->>'email' ~ '^[^@\s]+@[^@\s]+$' then left(p->'delivery'->>'email',120) end,
