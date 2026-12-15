@@ -25,9 +25,13 @@ update kuponai.staff set pw_hash = extensions.crypt('НОВЫЙ', extensions.gen
 
 ## Оплата
 
-Настоящей онлайн-оплаты пока нет. Онлайн-заказ создаёт купон со статусом «Laukia apmokėjimo» (ждёт оплаты): по нему нельзя списывать.
-Когда клиент заплатил (перевод, наличные), мастер открывает купон и нажимает «Pažymėti apmokėtu». Купоны, проданные на кассе через «+ Naujas kuponas», сразу оплачены.
-Когда купон оплачен, письма уходят сами (см. ниже).
+Оплата через Paysera Checkout (новый API с OAuth2: интернет-банк или карта). Включается полем `"pay":"paysera"` в `#supa-config` (`public/index.html`).
+Заказ создаёт купон «Laukia apmokėjimo». Функция `checkout` получает токен Paysera, создаёт заказ (`reference` = код купона) и ссылку на оплату и возвращает её сайту.
+После оплаты Paysera шлёт вебхук в `paysera-callback`: он проверяет подпись `X-Paysera-Signature` (HMAC-SHA256 тела, ключ — client secret), перечитывает заказ из API Paysera и, если он оплачен, отмечает купон (`kp_mark_paid`). Письма уходят сами.
+Брошенная оплата: купон аннулируется через 7 дней, письмо салону не уходит. Мастер по-прежнему может отметить купон оплаченным вручную.
+
+Настройка: функции `checkout` и `paysera-callback` (обе с выключенной проверкой JWT), SQL `supabase/payments.sql`.
+Секреты: `PAYSERA_CLIENT_ID`, `PAYSERA_CLIENT_SECRET` (проект Paysera → Integracijos → API prisijungimo duomenys), `SITE_URL`.
 
 ## Письма
 
