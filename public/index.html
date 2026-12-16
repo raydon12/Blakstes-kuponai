@@ -185,6 +185,10 @@ section{padding:96px 0}
 .amt.custom input{border:0;border-bottom:1px solid var(--line-light);background:none;font-family:var(--display);font-size:40px;width:100%;outline:none;padding:0}
 .note{font-size:13px;color:var(--greige)}
 .note.terms{margin:14px 0 0;font-size:12px;line-height:1.5}
+.agree.chk{display:flex;gap:10px;align-items:flex-start;margin:16px 0 0;font-size:13px;line-height:1.45;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.agree.chk input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--blush-ink);cursor:pointer}
+.agree.chk a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.agree.chk.need{color:#b23a48}
 
 section{scroll-margin-top:72px}
 #works:not([hidden]) + #choose{padding-top:0}
@@ -773,7 +777,7 @@ dialog::backdrop{background:rgba(10,9,9,.7);backdrop-filter:blur(4px)}
       <div class="field"><label class="mono" for="pCvc">CVC</label><input id="pCvc" inputmode="numeric" placeholder="123" required></div>
     </div>
     <p class="note terms" data-i18n="terms">Nepanaudotą internetu pirktą kuponą galima grąžinti per 14 dienų nuo pirkimo. Vėliau kupono suma negrąžinama ir nekeičiama į grynuosius pinigus. Kupono galiojimas nepratęsiamas. Jei kupono sumos nepakanka procedūrai, skirtumą reikia sumokėti vietoje.</p>
-    <p class="note agree"><span data-i18n="agree1">Pirkdami sutinkate su </span><a href="/taisykles.html" target="_blank" data-i18n="lRules">Pirkimo taisyklės</a><span data-i18n="agree2"> ir </span><a href="/privatumas.html" target="_blank" data-i18n="lPrivacy">Privatumo politika</a><span data-i18n="agree3">.</span></p>
+    <label class="note agree chk"><input type="checkbox" id="pAgree"><span><span data-i18n="agree1">Susipažinau ir sutinku su </span><a href="/taisykles.html" target="_blank" rel="noopener" data-i18n="agreeRules">pirkimo taisyklėmis</a><span data-i18n="agree2"> ir </span><a href="/privatumas.html" target="_blank" rel="noopener" data-i18n="agreePrivacy">privatumo politika</a><span data-i18n="agree3">.</span></span></label>
     <p class="note" id="payErr" style="color:#b23a48" hidden></p>
     <div class="summary m-actions">
       <button type="button" class="btn" id="payCancel" data-i18n="cancel">Atšaukti</button>
@@ -838,7 +842,7 @@ const I18N = {
     mailT:"El. laiškai", m_buyer:"Pirkėjui", m_recipient:"Gavėjui", m_reminder:"Priminimas apie galiojimą", m_staff:"Pranešimas salonui",
     ms_sent:"išsiųsta {d}", ms_sending:"siunčiama…", ms_failed:"nepavyko, bandysime dar", ms_wait:"po apmokėjimo", ms_sched:"{d} 9:00", ms_auto:"likus 30 d.",
     resend:"Siųsti dar kartą", sendNow:"Siųsti dabar", resendQ:"Išsiųsti kuponą adresu {e}?", resent:"Laiškas bus išsiųstas per minutę",
-    fLegal:"TAISYKLĖS", lRules:"Pirkimo taisyklės", lPrivacy:"Privatumo politika", agree1:"Pirkdami sutinkate su ", agree2:" ir ", agree3:".",
+    fLegal:"TAISYKLĖS", lRules:"Pirkimo taisyklės", lPrivacy:"Privatumo politika", agree1:"Susipažinau ir sutinku su ", agreeRules:"pirkimo taisyklėmis", agree2:" ir ", agreePrivacy:"privatumo politika", agree3:".", errAgree:"Pažymėkite, kad sutinkate su pirkimo taisyklėmis",
     stSold:"Parduota kuponų", stSum:"Pardavimų suma", stOpen:"Nepanaudotas likutis", stUsed:"Panaudotų",
     aSearch:"Ieškoti: kodas, vardas, el. paštas…", scan:"Skenuoti QR", f_all:"Visi", f_active:"Galioja", f_used:"Panaudoti", f_expired:"Pasibaigę",
     hCode:"Kodas", hTitle:"Kuponas", hDate:"Parduota", hBal:"Likutis", hSt:"Būsena",
@@ -906,7 +910,7 @@ const I18N = {
     mailT:"Письма", m_buyer:"Покупателю", m_recipient:"Получателю", m_reminder:"Напоминание о сроке", m_staff:"Уведомление салону",
     ms_sent:"отправлено {d}", ms_sending:"отправляется…", ms_failed:"ошибка, повторим", ms_wait:"после оплаты", ms_sched:"{d} в 9:00", ms_auto:"за 30 дней",
     resend:"Отправить ещё раз", sendNow:"Отправить сейчас", resendQ:"Отправить сертификат на {e}?", resent:"Письмо уйдёт в течение минуты",
-    fLegal:"ПРАВИЛА", lRules:"Правила покупки", lPrivacy:"Политика конфиденциальности", agree1:"Покупая, вы соглашаетесь с ", agree2:" и ", agree3:".",
+    fLegal:"ПРАВИЛА", lRules:"Правила покупки", lPrivacy:"Политика конфиденциальности", agree1:"Я ознакомился(-ась) и согласен(-на) с ", agreeRules:"правилами покупки", agree2:" и ", agreePrivacy:"политикой конфиденциальности", agree3:".", errAgree:"Отметьте, что вы согласны с правилами покупки",
     stSold:"Продано сертификатов", stSum:"Сумма продаж", stOpen:"Неиспользованный остаток", stUsed:"Использовано",
     aSearch:"Поиск: код, имя, email…", scan:"Сканер QR", f_all:"Все", f_active:"Действуют", f_used:"Использованы", f_expired:"Истекли",
     hCode:"Код", hTitle:"Сертификат", hDate:"Продан", hBal:"Остаток", hSt:"Статус",
@@ -974,7 +978,7 @@ const I18N = {
     mailT:"Emails", m_buyer:"To buyer", m_recipient:"To recipient", m_reminder:"Expiry reminder", m_staff:"Salon notification",
     ms_sent:"sent {d}", ms_sending:"sending…", ms_failed:"failed, will retry", ms_wait:"after payment", ms_sched:"{d} at 9:00", ms_auto:"30 days before",
     resend:"Send again", sendNow:"Send now", resendQ:"Send the voucher to {e}?", resent:"The email will go out within a minute",
-    fLegal:"TERMS", lRules:"Terms of purchase", lPrivacy:"Privacy policy", agree1:"By buying you agree to the ", agree2:" and ", agree3:".",
+    fLegal:"TERMS", lRules:"Terms of purchase", lPrivacy:"Privacy policy", agree1:"I have read and agree to the ", agreeRules:"terms of purchase", agree2:" and ", agreePrivacy:"privacy policy", agree3:".", errAgree:"Please confirm that you agree to the terms of purchase",
     stSold:"Vouchers sold", stSum:"Sales total", stOpen:"Unused balance", stUsed:"Used",
     aSearch:"Search: code, name, email…", scan:"Scan QR", f_all:"All", f_active:"Active", f_used:"Used", f_expired:"Expired",
     hCode:"Code", hTitle:"Voucher", hDate:"Sold", hBal:"Balance", hSt:"Status",
@@ -2130,16 +2134,19 @@ $('#buyBtn').onclick = () => {
   $('#payWhat').textContent = `${o.title} · ${money(o.amount)}`;
   $('#payBtn').textContent = `${t(store.mode === 'supa' && !PAY_ONLINE.includes(store.cfg?.pay) ? 'order' : 'pay')} ${money(o.amount)}`;
   $('#payForm').hidden = false; $('#done').hidden = true; $('#payErr').hidden = true;
+  $('#pAgree').checked = false; $('.agree.chk').classList.remove('need');
   dlg.showModal();
 };
 $('#payCancel').onclick = () => dlg.close();
 $('#closeBtn').onclick = () => dlg.close();
 $('#printBtn').onclick = () => print();
+$('#pAgree').onchange = () => { if ($('#pAgree').checked) { $('.agree.chk').classList.remove('need'); $('#payErr').hidden = true; } };
 $('#payForm').onsubmit = async e => {
   e.preventDefault();
   const email = $('#pEmail').value.trim();
   const err = m => { $('#payErr').textContent = m; $('#payErr').hidden = false; };
   if (!/^[^@\s]+@[^@\s]+$/.test(email)) return err(t('errEmail'));
+  if (!$('#pAgree').checked) { $('.agree.chk').classList.add('need'); $('#pAgree').focus(); return err(t('errAgree')); }
   if (store.mode !== 'supa' && ($('#pCard').value.replace(/\D/g,'').length < 12 || !/^\d{2}\/\d{2}$/.test($('#pExp').value.trim()) || !/^\d{3,4}$/.test($('#pCvc').value.trim()))) return err(t('errCard'));
   $('#payBtn').disabled = true;
   const o = current();
