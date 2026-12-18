@@ -43,13 +43,21 @@ export const qrUrl = (ctx: Ctx, code: string) => `${ctx.site}/#admin/${code}`;
 export const checkUrl = (ctx: Ctx, code: string) => `${ctx.site}/?kodas=${encodeURIComponent(code)}#check`;
 
 /* ---------------- PDF ---------------- */
+const PDF_TEXT = {
+  lt: { title: 'Dovanų kuponas', valid: 'Galioja iki', forWhom: 'Kam', from: 'Nuo', code: 'Kodas', addr: 'Adresas', book: 'Registracija', site: 'Svetainė',
+    how: 'Kaip panaudoti', steps: [['Užsiregistruokite', 'Pasirinkite procedūrą ir laiką per Treatwell arba Instagram.'], ['Parodykite kuponą', 'Vizito metu parodykite QR kodą arba pasakykite kupono kodą meistrei.'], ['Naudokite dalimis', 'Nepanaudotas likutis lieka kupone iki galiojimo pabaigos.']],
+    terms: 'Kuponas nekeičiamas į grynuosius pinigus, jo galiojimas nepratęsiamas. Likutį galite patikrinti svetainėje.', gift: 'Dovana jums' },
+  ru: { title: 'Подарочный сертификат', valid: 'Действует до', forWhom: 'Кому', from: 'От', code: 'Код', addr: 'Адрес', book: 'Запись', site: 'Сайт',
+    how: 'Как воспользоваться', steps: [['Запишитесь', 'Выберите процедуру и время через Treatwell или Instagram.'], ['Покажите сертификат', 'На визите покажите QR-код или назовите код сертификата мастеру.'], ['Используйте частями', 'Неиспользованный остаток сохраняется до конца срока действия.']],
+    terms: 'Сертификат не обменивается на наличные, срок действия не продлевается. Остаток можно проверить на сайте.', gift: 'Подарок для вас' },
+  en: { title: 'Gift voucher', valid: 'Valid until', forWhom: 'To', from: 'From', code: 'Code', addr: 'Address', book: 'Booking', site: 'Website',
+    how: 'How to use it', steps: [['Book a visit', 'Choose a treatment and time on Treatwell or Instagram.'], ['Show the voucher', 'At your visit, show the QR code or tell the voucher code to the master.'], ['Use it in parts', 'Any unused balance stays on the voucher until it expires.']],
+    terms: 'The voucher cannot be exchanged for cash and its validity cannot be extended. Check the balance on the website.', gift: 'A gift for you' },
+};
+
 export async function voucherPdf(v: Voucher, fonts: Fonts, ctx: Ctx): Promise<Uint8Array> {
   const lang = langOf(v.lang);
-  const L = lang === 'en'
-    ? { title: 'Gift voucher', valid: 'Valid until', forWhom: 'To', code: 'Code', addr: 'Address', how: 'Show this QR code or tell the code to the master. The voucher can be used in parts.', book: 'Booking' }
-    : lang === 'ru'
-    ? { title: 'Подарочный сертификат', valid: 'Действует до', forWhom: 'Кому', code: 'Код', addr: 'Адрес', how: 'Покажите этот QR-код или назовите код мастеру. Сертификат можно использовать частями.', book: 'Запись' }
-    : { title: 'Dovanų kuponas', valid: 'Galioja iki', forWhom: 'Kam', code: 'Kodas', addr: 'Adresas', how: 'Parodykite šį QR kodą arba pasakykite kodą meistrei. Kuponą galima naudoti dalimis.', book: 'Registracija' };
+  const L = PDF_TEXT[lang];
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   doc.setTitle(`${L.title} ${v.code}`); doc.setAuthor(ctx.salon); doc.setCreator(ctx.salon); doc.setProducer(ctx.salon);
@@ -60,89 +68,153 @@ export async function voucherPdf(v: Voucher, fonts: Fonts, ctx: Ctx): Promise<Ui
     mono: await doc.embedFont(fonts.mono, { subset: true }),
     fb: await doc.embedFont(fonts.serifFallback, { subset: true }),
   };
-  // Bodoni has no Cyrillic: use the fallback serif for any text it cannot draw.
+  type Font = typeof F.italic;
+  // Bodoni and Space Mono have no Cyrillic: use the fallback serif for any text they cannot draw.
   const sets = new Map<unknown, Set<number>>();
-  const can = (font: typeof F.italic, s: string) => {
+  const can = (font: Font, s: string) => {
     if (!sets.has(font)) sets.set(font, new Set(font.getCharacterSet()));
     const cs = sets.get(font)!;
     return [...s].every((ch) => ch === ' ' || cs.has(ch.codePointAt(0)!));
   };
-  const pick = (font: typeof F.italic, s: string) => (can(font, s) ? font : F.fb);
+  const pick = (font: Font, s: string) => (can(font, s) ? font : F.fb);
 
-  // A4 portrait; the voucher card sits on top, a short "how to use" block below.
   const W = 595.28, H = 841.89, page = doc.addPage([W, H]);
   const D = DESIGNS[v.design || 'noir'] || DESIGNS.noir;
-  const cx = 40, cw = W - 80, ch = cw * 988 / 1600, cy = H - 40 - ch; // same ratio as the PNG
-  // gradient: horizontal bands
-  const steps = 60;
-  for (let i = 0; i < steps; i++) {
-    page.drawRectangle({ x: cx, y: cy + ch - (i + 1) * ch / steps, width: cw, height: ch / steps + 0.6, color: mix(D[0], D[1], i / (steps - 1)) });
-  }
-  const ink = hex(D[2]), accent = hex(D[3]);
-  page.drawRectangle({ x: cx + 11, y: cy + 11, width: cw - 22, height: ch - 22, borderColor: ink, borderWidth: 0.6, opacity: 0, borderOpacity: 0.3 });
-  const s = cw / 1600; // canvas px -> pt
-  const X = (px: number) => cx + px * s, Y = (px: number) => cy + ch - px * s;
-  const spaced = (txt: string, x: number, y: number, size: number, font: typeof F.mono, color: ReturnType<typeof rgb>, spacing: number, opacity = 1) => {
+  type Color = ReturnType<typeof rgb>;
+  const paper = hex('#f7f2ec'), dark = hex('#1b1716'), grey = hex('#7a706b'), line = hex('#d9cdc3'), rose = hex('#c27a93');
+
+  const spaced = (txt: string, x: number, y: number, size: number, font: Font, color: Color, spacing: number, opacity = 1) => {
     let xx = x;
     for (const c of txt) { page.drawText(c, { x: xx, y, size, font, color, opacity }); xx += font.widthOfTextAtSize(c, size) + spacing; }
     return xx - x;
   };
-  const spacedWidth = (txt: string, size: number, font: typeof F.mono, spacing: number) => [...txt].reduce((a, c) => a + font.widthOfTextAtSize(c, size) + spacing, 0);
+  const spacedWidth = (txt: string, size: number, font: Font, spacing: number) => [...txt].reduce((a, c) => a + font.widthOfTextAtSize(c, size) + spacing, 0) - spacing;
+  const centerSpaced = (txt: string, y: number, size: number, font: Font, color: Color, spacing: number, opacity = 1) =>
+    spaced(txt, (W - spacedWidth(txt, size, font, spacing)) / 2, y, size, font, color, spacing, opacity);
+  const centerText = (txt: string, y: number, size: number, font: Font, color: Color, x0 = 0, w = W) =>
+    page.drawText(txt, { x: x0 + (w - font.widthOfTextAtSize(txt, size)) / 2, y, size, font, color });
+  const diamond = (x: number, y: number, r: number, color: Color) =>
+    page.drawSvgPath(`M 0 ${-r} L ${r} 0 L 0 ${r} L ${-r} 0 Z`, { x, y, color });
+  const rule = (y: number, half: number, color: Color) => {
+    page.drawLine({ start: { x: W / 2 - half, y }, end: { x: W / 2 - 8, y }, thickness: 0.5, color });
+    page.drawLine({ start: { x: W / 2 + 8, y }, end: { x: W / 2 + half, y }, thickness: 0.5, color });
+    diamond(W / 2, y, 2.6, color);
+  };
+  const roundRect = (x: number, y: number, w: number, h: number, r: number, opts: Record<string, unknown>) =>
+    page.drawSvgPath(`M ${r} 0 H ${w - r} Q ${w} 0 ${w} ${r} V ${h - r} Q ${w} ${h} ${w - r} ${h} H ${r} Q 0 ${h} 0 ${h - r} V ${r} Q 0 0 ${r} 0 Z`, { x, y: y + h, ...opts });
 
-  spaced(ctx.salon.toUpperCase(), X(90), Y(140), 44 * s, F.bodoni, ink, 8 * s);
-  spaced(ctx.master.toUpperCase(), X(90), Y(178), 20 * s, F.mono, ink, 7 * s, 0.7);
+  // paper
+  page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: paper });
+
+  // header
+  const salon = ctx.salon.toUpperCase(), sub = ctx.master.toUpperCase();
+  centerText(L.gift, H - 70, 26, pick(F.italic, L.gift), dark);
+  rule(H - 88, 60, rose);
+
+  // card
+  const cx = 48, cw = W - 96, ch = cw * 988 / 1600, cy = H - 112 - ch;
+  for (let i = 1; i <= 6; i++) page.drawRectangle({ x: cx - i + 1.5, y: cy - i - 1, width: cw + 2 * i - 3, height: ch + 2 * i - 1, color: dark, opacity: 0.018 });
+  const steps = 80;
+  for (let i = 0; i < steps; i++) {
+    page.drawRectangle({ x: cx, y: cy + ch - (i + 1) * ch / steps, width: cw, height: ch / steps + 0.6, color: mix(D[0], D[1], i / (steps - 1)) });
+  }
+  const ink = hex(D[2]), accent = hex(D[3]);
+  page.drawRectangle({ x: cx + 10, y: cy + 10, width: cw - 20, height: ch - 20, borderColor: ink, borderWidth: 0.7, opacity: 0, borderOpacity: 0.35 });
+  page.drawRectangle({ x: cx + 14, y: cy + 14, width: cw - 28, height: ch - 28, borderColor: ink, borderWidth: 0.35, opacity: 0, borderOpacity: 0.18 });
+  // corner ticks
+  for (const [px, py, sx, sy] of [[cx + 10, cy + 10, 1, 1], [cx + cw - 10, cy + 10, -1, 1], [cx + 10, cy + ch - 10, 1, -1], [cx + cw - 10, cy + ch - 10, -1, -1]]) {
+    page.drawLine({ start: { x: px, y: py }, end: { x: px + 16 * sx, y: py }, thickness: 1.4, color: accent });
+    page.drawLine({ start: { x: px, y: py }, end: { x: px, y: py + 16 * sy }, thickness: 1.4, color: accent });
+  }
+  const s = cw / 1600;
+  const X = (px: number) => cx + px * s, Y = (px: number) => cy + ch - px * s;
+
+  spaced(salon, X(96), Y(146), 44 * s, pick(F.bodoni, salon), ink, 8 * s);
+  spaced(sub, X(96), Y(186), 19 * s, pick(F.mono, sub), ink, 7 * s, 0.65);
   if (ctx.address) {
     const a = ctx.address, i = a.indexOf(', '), al = (i > 0 ? [a.slice(0, i), a.slice(i + 2)] : [a]).map((l) => l.toUpperCase());
-    al.forEach((l, k) => { const f = pick(F.mono, l), sz = 20 * s; spaced(l, X(1600 - 90) - spacedWidth(l, sz, f, 4 * s), Y(122 + k * 32), sz, f, ink, 4 * s, 0.7); });
+    al.forEach((l, k) => { const f = pick(F.mono, l), sz = 19 * s; spaced(l, X(1600 - 96) - spacedWidth(l, sz, f, 4 * s), Y(128 + k * 32), sz, f, ink, 4 * s, 0.65); });
   }
 
-  const amt = money(v.amount), amtSize = 190 * s;
-  page.drawText(amt, { x: X(1600 - 90) - F.anton.widthOfTextAtSize(amt, amtSize), y: Y(500), size: amtSize, font: F.anton, color: accent });
-
+  // title + amount
   const title = v.source === 'online' || !v.title ? L.title : v.title;
-  const tf = pick(F.italic, title), tSize = 70 * s;
-  const lines: string[] = []; let line = '';
-  for (const w of title.split(' ')) { if (line && tf.widthOfTextAtSize(line + w, tSize) > 760 * s) { lines.push(line.trim()); line = ''; } line += w + ' '; }
-  lines.push(line.trim());
-  lines.slice(0, 3).forEach((l, i) => page.drawText(l, { x: X(90), y: Y(440 + i * 82 - (lines.length - 1) * 41), size: tSize, font: tf, color: ink }));
+  const tf = pick(F.italic, title), tSize = 74 * s;
+  const lines: string[] = []; let ln = '';
+  for (const w of title.split(' ')) { if (ln && tf.widthOfTextAtSize(ln + w, tSize) > 720 * s) { lines.push(ln.trim()); ln = ''; } ln += w + ' '; }
+  lines.push(ln.trim());
+  const shown = lines.slice(0, 3), tTop = 400 - (shown.length - 1) * 42;
+  shown.forEach((l, i) => page.drawText(l, { x: X(96), y: Y(tTop + i * 84), size: tSize, font: tf, color: ink }));
+  const ruleY = Y(tTop + (shown.length - 1) * 84 + 52);
+  page.drawLine({ start: { x: X(96), y: ruleY }, end: { x: X(96 + 150), y: ruleY }, thickness: 1, color: accent });
+  diamond(X(96 + 168), ruleY, 2, accent);
 
+  const amt = money(v.amount);
+  let amtSize = 200 * s; while (F.anton.widthOfTextAtSize(amt, amtSize) > 640 * s) amtSize -= 1;
+  page.drawText(amt, { x: X(1600 - 96) - F.anton.widthOfTextAtSize(amt, amtSize), y: Y(500), size: amtSize, font: F.anton, color: accent });
+
+  // bottom-left: message, to / from, validity
+  let by = 988 - 70;
+  const meta = (txt: string, op = 0.8) => {
+    const f = pick(F.mono, txt); let size = 22 * s;
+    while (spacedWidth(txt, size, f, 4 * s) > 900 * s && size > 6) size -= 0.5;
+    spaced(txt, X(96), Y(by), size, f, ink, 4 * s, op); by -= 38;
+  };
+  meta(`${L.valid}: ${fmtDate(v.validUntil, lang)}`.toUpperCase(), 0.75);
+  if (v.from) meta(`${L.from}: ${v.from}`.toUpperCase());
+  if (v.recipient) meta(`${L.forWhom}: ${v.recipient}`.toUpperCase());
   if (v.message) {
-    const msg = '“' + String(v.message).slice(0, 70) + (String(v.message).length > 70 ? '…' : '') + '”';
-    const mf = pick(F.italic, msg); let size = 40 * s;
-    while (mf.widthOfTextAtSize(msg, size) > 1000 * s && size > 9) size -= 0.5;
-    page.drawText(msg, { x: X(90), y: Y(988 - 170), size, font: mf, color: ink, opacity: 0.9 });
+    const m = String(v.message), msg = '“' + m.slice(0, 80) + (m.length > 80 ? '…' : '') + '”';
+    const mf = pick(F.italic, msg); let size = 38 * s;
+    while (mf.widthOfTextAtSize(msg, size) > 900 * s && size > 8) size -= 0.5;
+    page.drawText(msg, { x: X(96), y: Y(by - 6), size, font: mf, color: ink, opacity: 0.92 });
   }
-  const who = [v.recipient ? `${L.forWhom}: ${v.recipient}` : '', v.from || ''].filter(Boolean).join(' · ').toUpperCase();
-  if (who) {
-    const wf = pick(F.mono, who);
-    let size = 24 * s; while (spacedWidth(who, size, wf, 4 * s) > 1000 * s && size > 6) size -= 0.5;
-    spaced(who, X(90), Y(988 - 110), size, wf, ink, 4 * s, 0.75);
-  }
-  spaced(`${L.valid}: ${fmtDate(v.validUntil, lang)}`.toUpperCase(), X(90), Y(988 - 66), 24 * s, pick(F.mono, L.valid), ink, 3 * s, 0.75);
 
-  // QR (white tile, black modules)
+  // QR
   const q = qrcode(0, 'M'); q.addData(qrUrl(ctx, v.code)); q.make();
-  const n = q.getModuleCount(), size = 250 * s, pad = 14 * s, qx = X(1600 - 90) - size, qy = Y(988 - 140);
-  page.drawRectangle({ x: qx, y: qy, width: size, height: size, color: rgb(1, 1, 1) });
+  const n = q.getModuleCount(), size = 240 * s, pad = 13 * s, qx = X(1600 - 96) - size, qy = Y(988 - 142);
+  roundRect(qx, qy, size, size, 5, { color: rgb(1, 1, 1) });
   const cell = (size - pad * 2) / n;
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
     if (q.isDark(r, c)) page.drawRectangle({ x: qx + pad + c * cell, y: qy + size - pad - (r + 1) * cell, width: cell + 0.05, height: cell + 0.05, color: rgb(0, 0, 0) });
   }
-  const codeSize = 28 * s, cwid = spacedWidth(v.code, codeSize, F.mono, 5 * s);
-  spaced(v.code, X(1600 - 90) - cwid, Y(988 - 80), codeSize, F.mono, ink, 5 * s);
+  const codeSize = 26 * s, cwid = spacedWidth(v.code, codeSize, F.mono, 5 * s);
+  spaced(v.code, X(1600 - 96) - cwid, Y(988 - 80), codeSize, F.mono, ink, 5 * s);
 
-  // below the card
-  const dark = rgb(0.08, 0.07, 0.07), grey = rgb(0.42, 0.4, 0.39);
+  // how to use
   let y = cy - 46;
-  const howF = pick(F.bodoni, L.how);
-  for (const l of wrap(L.how, howF, 14, cw)) { page.drawText(l, { x: cx, y, size: 14, font: howF, color: dark }); y -= 20; }
-  y -= 10;
-  const rows: [string, string][] = [[L.code, v.code], [L.valid, fmtDate(v.validUntil, lang)], ...(ctx.address ? [[L.addr, ctx.address] as [string, string]] : []), [L.book, ctx.booking.replace(/^https?:\/\//, '')], ['', ctx.site.replace(/^https?:\/\//, '')]];
-  for (const [k, val] of rows) {
-    if (k) spaced(k.toUpperCase(), cx, y, 8, pick(F.mono, k), grey, 1.4);
-    page.drawText(val, { x: cx + 130, y, size: 10, font: pick(F.mono, val), color: dark });
-    y -= 18;
-  }
+  centerText(L.how, y, 20, pick(F.italic, L.how), dark);
+  rule(y - 16, 40, rose);
+  y -= 44;
+  const colW = (cw - 40) / 3;
+  L.steps.forEach(([head, body], i) => {
+    const x0 = cx + i * (colW + 20), num = String(i + 1).padStart(2, '0');
+    centerText(num, y - 22, 26, F.anton, rose, x0, colW);
+    const hf = pick(F.bodoni, head);
+    centerText(head, y - 46, 12.5, hf, dark, x0, colW);
+    const bf = pick(F.italic, body);
+    wrap(body, bf, 10, colW - 8).forEach((l, k) => centerText(l, y - 64 - k * 14, 10, bf, grey, x0, colW));
+    if (i) page.drawLine({ start: { x: x0 - 10, y: y - 10 }, end: { x: x0 - 10, y: y - 100 }, thickness: 0.5, color: line });
+  });
+  y -= 118;
+
+  // details panel
+  const rows: [string, string][] = [[L.code, v.code], [L.valid, fmtDate(v.validUntil, lang)], ...(ctx.address ? [[L.addr, ctx.address] as [string, string]] : []),
+    [L.book, ctx.booking.replace(/^https?:\/\//, '')], [L.site, ctx.site.replace(/^https?:\/\//, '')]];
+  const ph = rows.length * 20 + 22;
+  roundRect(cx, y - ph, cw, ph, 8, { color: rgb(1, 1, 1), opacity: 0.55, borderColor: line, borderWidth: 0.7 });
+  let ry = y - 24;
+  rows.forEach(([k, val], i) => {
+    spaced(k.toUpperCase(), cx + 22, ry, 7.5, pick(F.mono, k), grey, 1.6);
+    page.drawText(val, { x: cx + 150, y: ry, size: 10, font: pick(F.mono, val), color: i === 0 ? rose : dark });
+    if (i < rows.length - 1) page.drawLine({ start: { x: cx + 22, y: ry - 8 }, end: { x: cx + cw - 22, y: ry - 8 }, thickness: 0.4, color: line });
+    ry -= 20;
+  });
+
+  // footer
+  const tfnt = pick(F.italic, L.terms);
+  wrap(L.terms, tfnt, 9, cw - 60).forEach((l, k) => centerText(l, 62 - k * 12, 9, tfnt, grey));
+  const foot = [ctx.site.replace(/^https?:\/\//, ''), '@' + ctx.instagram.replace(/\/$/, '').split('/').pop()].join('   ·   ');
+  centerSpaced(foot.toUpperCase(), 30, 7, F.mono, grey, 2);
   return doc.save();
 }
 function wrap(txt: string, font: { widthOfTextAtSize: (s: string, n: number) => number }, size: number, max: number) {
